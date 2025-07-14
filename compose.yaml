@@ -1,29 +1,40 @@
 x-customizable-image: &customizable_image
-  # By default the image used only contains the `frappe` and `erpnext` apps.
-  # See https://github.com/frappe/frappe_docker/blob/main/docs/custom-apps.md
-  # about using custom images.
   image: ${CUSTOM_IMAGE:-frappe/erpnext}:${CUSTOM_TAG:-$ERPNEXT_VERSION}
   pull_policy: ${PULL_POLICY:-always}
   restart: ${RESTART_POLICY:-unless-stopped}
+
+x-backend-defaults: &backend_defaults
+  <<: *customizable_image
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
 
 x-depends-on-configurator: &depends_on_configurator
   depends_on:
     configurator:
       condition: service_completed_successfully
 
-x-backend-defaults: &backend_defaults
-  <<: [*depends_on_configurator, *customizable_image]
-  volumes:
-    - sites:/home/frappe/frappe-bench/sites
-
 services:
+  mariadb:
+    image: mariadb:10.6
+    restart: on-failure
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+
+  redis-cache:
+    image: redis:6.2-alpine
+    restart: on-failure
+
+  redis-queue:
+    image: redis:6.2-alpine
+    restart: on-failure
+
   configurator:
     <<: *backend_defaults
-    platform: linux/amd64
     entrypoint:
       - bash
       - -c
-    # add redis_socketio for backward compatibility
     command:
       - >
         ls -1 apps > sites/apps.txt;
@@ -34,21 +45,18 @@ services:
         bench set-config -g redis_socketio "redis://$$REDIS_QUEUE";
         bench set-config -gp socketio_port $$SOCKETIO_PORT;
     environment:
-      DB_HOST: ${DB_HOST:-}
-      DB_PORT: ${DB_PORT:-}
-      REDIS_CACHE: ${REDIS_CACHE:-}
-      REDIS_QUEUE: ${REDIS_QUEUE:-}
+      DB_HOST: ${DB_HOST:-mariadb}
+      DB_PORT: ${DB_PORT:-3306}
+      REDIS_CACHE: ${REDIS_CACHE:-redis-cache}
+      REDIS_QUEUE: ${REDIS_QUEUE:-redis-queue}
       SOCKETIO_PORT: 9000
-    depends_on: {}
     restart: on-failure
 
   backend:
     <<: *backend_defaults
-    platform: linux/amd64
 
   frontend:
     <<: *customizable_image
-    platform: linux/amd64
     command:
       - nginx-entrypoint.sh
     environment:
@@ -65,10 +73,11 @@ services:
     depends_on:
       - backend
       - websocket
+    ports:
+      - "8080:8080"  # <--- This line exposes nginx to your browser!
 
   websocket:
     <<: [*depends_on_configurator, *customizable_image]
-    platform: linux/amd64
     command:
       - node
       - /home/frappe/frappe-bench/apps/frappe/socketio.js
@@ -77,19 +86,16 @@ services:
 
   queue-short:
     <<: *backend_defaults
-    platform: linux/amd64
     command: bench worker --queue short,default
 
   queue-long:
     <<: *backend_defaults
-    platform: linux/amd64
     command: bench worker --queue long,default,short
 
   scheduler:
     <<: *backend_defaults
-    platform: linux/amd64
     command: bench schedule
 
-# ERPNext requires local assets access (Frappe does not)
 volumes:
   sites:
+  mariadb-data:

@@ -1,30 +1,73 @@
+# ------------------------
 # Environment Variables
+# ------------------------
 .env
+.env.*
+.env.local
 
-# mounted volume
-sites
+# ------------------------
+# Frappe Docker volumes
+# ------------------------
+sites/
+sites/assets/
+sites/logs/
 
+# ------------------------
+# Development Scripts
+# ------------------------
 development/*
 !development/README.md
 !development/installer.py
 !development/apps-example.json
 !development/vscode-example/
 
-# Pycharm
-.idea
+# ------------------------
+# IDE Settings
+# ------------------------
+
+# PyCharm
+.idea/
 
 # VS Code
-.vscode/**
+.vscode/
 !.vscode/extensions.json
 
-# VS Code devcontainer
-.devcontainer
+# VS Code DevContainer
+.devcontainer/
 *.code-workspace
 
-# Python
+# ------------------------
+# Python Cache & Virtualenv
+# ------------------------
 *.pyc
-__pycache__
-venv
+__pycache__/
+venv/
+env/
+env.bak/
+*.pyo
+*.pyd
+*.pdb
+*.egg-info/
+*.eggs/
 
-# NodeJS
-node_modules
+# ------------------------
+# Node.js
+# ------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ------------------------
+# Mac/Linux/Windows OS files
+# ------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ------------------------
+# Logs
+# ------------------------
+*.log
+logs/
